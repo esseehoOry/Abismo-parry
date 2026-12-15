@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101525">
+<title>Riftbound — Pixel Roguelike</title>
+<style>
+:root{color-scheme:dark;--bg:#101525;--panel:#1a2438;--line:#34445d;--gold:#ffd36a;--mint:#7ef0c1;--red:#ff647c}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;touch-action:none;user-select:none}
+body{display:grid;place-items:center;color:#f2f3f8}#shell{position:relative;width:min(100vw,177.78vh);height:min(100vh,56.25vw);background:#0d1422;overflow:hidden;box-shadow:0 0 50px #0008}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#hud{position:absolute;inset:0;pointer-events:none;padding:2.2%;display:none;text-shadow:2px 2px #101525}
+.hudtop{display:flex;justify-content:space-between;gap:12px;font-size:clamp(10px,1.5vw,16px);font-weight:bold}
+.bar{height:9px;width:clamp(85px,17vw,180px);background:#352b3a;border:1px solid #a6a9bd;margin-top:4px}.bar i{display:block;height:100%;background:#ff6c7d;width:100%}.bar.xp i{background:#72dfba}
+#hint{position:absolute;left:50%;top:13%;transform:translateX(-50%);font-size:clamp(10px,1.4vw,15px);color:#fff3bd;text-align:center;white-space:nowrap}
+#toast{position:absolute;left:50%;top:23%;transform:translateX(-50%);font-size:clamp(12px,1.8vw,19px);font-weight:bold;color:var(--gold);text-align:center;pointer-events:none}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#090f1bd9;padding:12px}
+.panel{width:min(650px,94%);max-height:94%;overflow:auto;background:linear-gradient(145deg,#202d45,#141d30);border:2px solid #566985;border-radius:12px;padding:clamp(14px,3vw,28px);box-shadow:0 12px 40px #0009;text-align:center}
+h1{font-size:clamp(26px,5vw,48px);letter-spacing:3px;color:var(--gold);margin:4px 0 5px;text-shadow:3px 3px #7b3d52}
+h2{font-size:clamp(17px,2.5vw,25px);margin:4px 0 12px;color:#b9d9ff}
+p{font-size:clamp(11px,1.5vw,14px);line-height:1.55;color:#c3cde0}
+button{font:inherit;color:#f5f4ee;background:#344766;border:2px solid #7188a8;border-radius:8px;padding:11px 14px;margin:5px;min-height:42px;cursor:pointer;box-shadow:0 3px #172238}
+button:active{transform:translateY(2px);box-shadow:0 1px #172238}button.primary{background:#8b5a39;border-color:#e0ad72;color:#fff3d4}button.good{background:#286b60;border-color:#7ee0bc}button.danger{background:#783b51;border-color:#d77c91}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;text-align:left;margin:12px 0}
+.item{background:#111b2b;border:1px solid #465a78;border-radius:8px;padding:10px;font-size:12px}.item b{display:block;margin-bottom:5px;color:#ffdc8d}.muted{color:#91a2bd;font-size:11px}
+#touch{position:absolute;inset:0;display:none;pointer-events:none}
+#stick{position:absolute;left:4%;bottom:6%;width:clamp(92px,17vw,150px);height:clamp(92px,17vw,150px);border-radius:50%;border:2px solid #d4e0ff66;background:#172b4a88;pointer-events:auto;touch-action:none}
+#nub{position:absolute;left:50%;top:50%;width:38%;height:38%;transform:translate(-50%,-50%);border-radius:50%;background:#b7d5efaa;border:2px solid #e7f3ff}
+.actions{position:absolute;right:3%;bottom:5%;display:flex;align-items:end;gap:clamp(5px,1.2vw,14px);pointer-events:auto}
+.act{width:clamp(58px,10vw,92px);height:clamp(58px,10vw,92px);border-radius:50%;padding:4px;font-size:clamp(9px,1.3vw,13px);font-weight:bold;background:#364c6ddd}
+.act.attack{background:#a64b51dd}.act.parry{background:#397e8ddd}.act.dodge{background:#5c579ddd}
+#pauseBtn{position:absolute;right:2%;top:13%;pointer-events:auto;padding:5px 10px;min-height:30px}
+#mobileNote{font-size:10px;color:#8fa4c4}
+@media(orientation:portrait){#shell{width:100vw;height:100vh}#overlay{padding:7px}.panel{max-height:96%}}
+</style>
+</head>
+<body>
+<div id="shell">
+<canvas id="game" width="320" height="180"></canvas>
+<div id="hud">
+ <div class="hudtop">
+  <div>HP <span id="hpText">100/100</span><div class="bar"><i id="hpBar"></i></div></div>
+  <div style="text-align:center">ANDAR <span id="floorText">1</span><div class="bar xp"><i id="xpBar" style="width:0%"></i></div></div>
+  <div style="text-align:right">◈ <span id="coinText">0</span><br><span id="weaponText">Luva básica</span></div>
+ </div>
+ <div id="hint">Acerte o tempo do parry; vermelho = esquive.</div><div id="toast"></div>
+ <button id="pauseBtn">Ⅱ</button>
+</div>
+<div id="touch">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="actions">
+  <button class="act dodge" id="dodgeBtn">PULAR<br>↗</button>
+  <button class="act parry" id="parryBtn">PARRY<br>◇</button>
+  <button class="act attack" id="attackBtn">ATACAR<br>✦</button>
+ </div>
+</div>
+<div id="overlay"></div>
+</div>
+<script>
+(()=>{'use strict';
+/* ========================= ENGINE / PALETTE ========================= */
+const C=document.getElementById('game'),ctx=C.getContext('2d'),W=320,H=180;
+ctx.imageSmoothingEnabled=false;
+const $=id=>document.getElementById(id), overlay=$('overlay'),hud=$('hud'),touch=$('touch');
+const PAL={sky:'#18243a',deep:'#101827',far:'#263650',stone:'#46536a',light:'#8b9ab0',white:'#f4f1dc',gold:'#ffd36a',orange:'#ed9857',red:'#ed5b70',pink:'#bd668c',purple:'#795caa',blue:'#5c9bd0',cyan:'#79d9dc',mint:'#7ee0b9',green:'#4c9b77',brown:'#755342',dark:'#252a3b',black:'#11131e',sand:'#b9a477',ice:'#a9e0e7'};
+let last=0,dt=0,frame=0,shake=0,hitStop=0,slow=0,muted=false,audio=null,screen='menu',run=null,joy={x:0,y:0},keys={},particles=[],floats=[],stars=[];
+for(let i=0;i<45;i++)stars.push({x:Math.random()*W,y:Math.random()*110,z:.2+Math.random()*.8});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+function beep(f=440,d=.07,type='square',vol=.035){if(muted)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function save(){localStorage.setItem('riftbound-save',JSON.stringify(meta))}
+function load(){try{return Object.assign({shards:0,bank:0,owned:[],equipped:[],pulls:0,pity:0,up:{hp:0,power:0,coin:0},best:1},JSON.parse(localStorage.getItem('riftbound-save')||'{}'))}catch(e){return {shards:0,bank:0,owned:[],equipped:[],pulls:0,pity:0,up:{hp:0,power:0,coin:0},best:1}}}
+let meta=load();
+const ELEMENTS={Fogo:'#ed704e',Água:'#5ca9df',Terra:'#b99b61',Vento:'#b5d7c6',Raio:'#f5dc62',Sombra:'#9c79bd'};
+const RELICS=[
+ ['Brasa Interna','Fogo','Ataques aplicam queimadura curta.','relic'],['Coração de Maré','Água','Recupera um pouco de vida ao aparar.','relic'],
+ ['Núcleo Sísmico','Terra','Mais resistência ao receber dano.','relic'],['Passo de Pluma','Vento','Pulo mais alto e queda lenta.','relic'],
+ ['Dínamo','Raio','Acertos alternados aceleram o próximo golpe.','relic'],['Véu Noturno','Sombra','Críticos restauram uma pequena vida.','relic'],
+ ['Punhos Vulcânicos','Fogo','Golpes pesados deixam uma explosão próxima.','weapon'],
+ ['Sandevistan','Raio','Curta aceleração temporal; ataques ficam mais rápidos.','weapon'],
+ ['Manto Planador','Vento','Segure pulo no ar para planar e avançar.','weapon'],
+ ['Impacto Celeste','Terra','Avanço curto que termina em impacto de área.','weapon'],
+ ['Passo Fantasma','Sombra','Deslocamento curto atravessando inimigos.','weapon'],
+ ['Maré Reversa','Água','Contra-golpe circular que empurra inimigos.','weapon'],
+ ['Marca do Eclipse','Sombra','Crítico corpo a corpo enfraquece o alvo.','relic'],
+ ['Faísca Viva','Raio','Parry perfeito cria descarga curta.','relic'],
+ ['Casca Antiga','Terra','Aumenta vida máxima.','relic'],['Cinza Errante','Fogo','Esquiva deixa brasas próximas.','relic'],
+ ['Lâmina de Ar','Vento','Ataques alcançam um pouco mais.','relic'],['Orvalho','Água','Poções/curas restauram mais.','relic']
+];
+const SYNERGIES=[
+ ['Fogo','Vento','Tornado flamejante'],['Água','Raio','Corrente eletrificada'],['Sombra','Fogo','Chamas vampíricas'],
+ ['Terra','Raio','Fissura condutora'],['Água','Vento','Névoa cortante'],['Terra','Fogo','Magma instável'],
+ ['Sombra','Vento','Passo espectral'],['Água','Terra','Lodo protetor'],['Raio','Vento','Tempestade veloz'],
+ ['Sombra','Água','Maré umbral'],['Fogo','Raio','Combustão voltaica'],['Terra','Vento','Dunas giratórias'],
+ ['Fogo','Água','Vapor escaldante'],['Sombra','Terra','Armadura do vazio'],
+ ['Fogo+Raio','Vento','Olho da tormenta'],['Água+Sombra','Terra','Abismo enraizado']
+];
+const RARITIES=[['Comum',58,'#b8c2d2'],['Raro',25,'#66b8ed'],['Épico',11,'#bb85f0'],['Lendário',5,'#ffd36a'],['Mítico',1,'#ff789c']];
+const ENEMY_TYPES=[
+ {name:'Rastejante',hp:25,speed:24,range:19,wind:.55,atk:7,color:PAL.green,kind:'rush'},
+ {name:'Sentinela',hp:34,speed:12,range:28,wind:.8,atk:9,color:PAL.blue,kind:'heavy'},
+ {name:'Saltador',hp:23,speed:20,range:24,wind:.65,atk:8,color:PAL.orange,kind:'leap'},
+ {name:'Duelista',hp:29,speed:26,range:23,wind:.42,atk:8,color:PAL.pink,kind:'feint'},
+ {name:'Guardião',hp:52,speed:9,range:25,wind:1.0,atk:13,color:PAL.stone,kind:'heavy'},
+ {name:'Espectro',hp:22,speed:18,range:30,wind:.7,atk:10,color:PAL.purple,kind:'phase'}
+];
+const WEAPON_NAMES={'Sandevistan':'Sandevistan','Manto Planador':'Manto Planador','Impacto Celeste':'Impacto Celeste','Passo Fantasma':'Passo Fantasma','Maré Reversa':'Maré Reversa','Punhos Vulcânicos':'Punhos Vulcânicos'};
+function equipped(){return meta.equipped.map(id=>RELICS.find(r=>r[0]===id)).filter(Boolean)}
+function activeElements(){return [...new Set(equipped().map(x=>x[1]))]}
+function synergyNames(){let e=activeElements(),out=[];for(let s of SYNERGIES){let [a,b,n]=s;if(a.includes('+')){let parts=a.split('+');if(parts.every(x=>e.includes(x))&&e.includes(b))out.push(n)}else if(e.includes(a)&&e.includes(b))out.push(n)}return out}
+function notify(t){$('toast').textContent=t;toastTime=1.5}let toastTime=0;
+/* ========================= DRAWING / PIXEL ART ========================= */
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
+function text(t,x,y,col=PAL.white,size=8,align='left'){ctx.fillStyle=col;ctx.font=`${size}px monospace`;ctx.textAlign=align;ctx.fillText(t,x,y)}
+function bg(){let f=run?.floor||1;rect(0,0,W,H,PAL.sky);for(let s of stars){let x=(s.x-frame*.08*s.z+W*10)%W;rect(x,s.y,1,1,'#8295b4')}rect(0,110,W,70,PAL.deep);for(let i=0;i<8;i++){let x=((i*55-frame*.16)%390+390)%390-35;rect(x,75,30,42,PAL.far);rect(x+7,66,15,9,PAL.far)}rect(0,143,W,37,'#30384b');for(let i=0;i<16;i++){let x=(i*23-frame*.55)%350;rect(x,143,13,2,'#566078');rect(x+7,160,2,5,'#20283a')}rect(0,172,W,8,'#151b2a')}
+function drawPlayer(p){let blink=p.inv>0&&Math.floor(frame/3)%2===0;if(blink)return;let x=p.x,y=p.y,stretch=p.attack>0?1.2:1;ctx.save();ctx.translate(x+7,y+10);ctx.scale(p.facing*stretch,1/stretch);rect(-5,-8,11,14,'#e7c29b');rect(-5,-12,11,6,'#5b435d');rect(-4,-1,9,7,'#4c87a0');rect(-5,5,4,5,'#313a52');rect(2,5,4,5,'#313a52');rect(2,-5,2,2,PAL.black);rect(5,-1,5,3,p.attack>0?PAL.gold:'#8b5a39');ctx.restore();if(p.parry>0){ctx.strokeStyle='#e8ffff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x+7,y+8,14,0,Math.PI*2);ctx.stroke()}}
+function drawEnemy(e){let x=e.x,y=e.y;let c=e.flash>0?PAL.white:e.color;rect(x+2,y+5,12,12,c);rect(x+4,y+1,9,7,c);rect(x+5,y+4,2,2,PAL.black);rect(x+11,y+4,2,2,PAL.black);rect(x+4,y+16,3,3,PAL.dark);rect(x+11,y+16,3,3,PAL.dark);if(e.wind>0){let warn=e.nonParry?'#ff4e67':'#f5f5e9';ctx.strokeStyle=warn;ctx.lineWidth=1;ctx.strokeRect(x-3,y-3,22,24);if(e.wind<.18)rect(x+3,y-7,10,2,warn)}if(e.stun>0)text('✦',x+8,y-5,PAL.gold,8);rect(x,y-5,18,2,'#3a2836');rect(x,y-5,18*e.hp/e.max,2,PAL.red)}
+function draw(){ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));bg();if(run){for(let e of run.enemies)drawEnemy(e);drawPlayer(run.p);for(let p of particles)rect(p.x,p.y,Math.max(1,p.s),Math.max(1,p.s),p.c);for(let f of floats)text(f.t,f.x,f.y,f.c,8,'center');if(run.gate){rect(290,105,17,38,PAL.gold);rect(294,110,9,29,PAL.orange);text('SAÍDA',298,98,PAL.gold,6,'center')}}else{rect(0,130,320,50,'#29364a');rect(40,90,25,40,'#3b4b62');rect(235,80,35,50,'#3b4b62')}ctx.restore()}
+function burst(x,y,col,n=8){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-55,55),vy:rand(-65,20),life:rand(.15,.45),s:rand(1,3),c:col})}
+function floatDmg(t,x,y,c=PAL.gold){floats.push({t:String(t),x,y,vy:-22,life:.65,c})}
+/* ========================= ENTITIES / RUN ========================= */
+function newRun(){let hp=100+meta.up.hp*10;run={floor:1,p:newPlayer(hp),enemies:[],spawned:0,kills:0,coins:0,gate:false,roomTime:0,boss:false,between:false};spawnRoom();screen='game';hud.style.display='block';touch.style.display='block';overlay.style.display='none';updateHud()}
+function newPlayer(hp){return{x:38,y:126,vx:0,vy:0,hp,max:hp,facing:1,onGround:true,attack:0,attackCd:0,parry:0,parryCd:0,parryWindow:0,fail:0,dodge:0,inv:0,stun:0,crit:0,slowSkill:0,air:false,charge:0}}
+function spawnRoom(){run.enemies=[];run.spawned=0;run.gate=false;run.roomTime=0;run.boss=run.floor%5===0;let count=run.boss?1:Math.min(2+Math.floor(run.floor/2),5);for(let i=0;i<count;i++){let t=run.boss?{name:['Cervo de Cinzas','Abadessa Oca','Rei da Fenda'][Math.floor((run.floor/5-1)%3)],hp:150+run.floor*13,speed:17,range:34,wind:.95,atk:15,color:PAL.red,kind:'boss'}:ENEMY_TYPES[(run.floor+i*2+Math.floor(rand(0,6)))%ENEMY_TYPES.length];run.enemies.push(makeEnemy(t,170+i*40))}}
+function makeEnemy(t,x){return{x,y:125,hp:t.hp,max:t.hp,speed:t.speed,range:t.range,wind:0,windMax:t.wind,atk:t.atk,color:t.color,kind:t.kind,name:t.name,flash:0,stun:0,cool:rand(.4,1.1),facing:-1,nonParry:false,phase:1,attackAnim:0}}
+function updatePlayer(d){let p=run.p;let ax=joy.x+(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);p.vx+=ax*180*d;p.vx*=Math.pow(.001,d);p.vx=clamp(p.vx,-75,75);if(Math.abs(ax)>.1)p.facing=Math.sign(ax);p.x=clamp(p.x+p.vx*d,5,300);
+ if((keys.ArrowUp||keys.w||keys[' '])&&p.onGround)jump();if(!p.onGround){p.vy+=210*d;if(equipped().some(x=>x[0]==='Manto Planador')&&(keys.ArrowUp||keys.w||keys[' ']))p.vy=Math.min(p.vy,23)}p.y+=p.vy*d;if(p.y>=126){p.y=126;p.vy=0;p.onGround=true}
+ p.attack=Math.max(0,p.attack-d);p.attackCd=Math.max(0,p.attackCd-d);p.parry=Math.max(0,p.parry-d);p.parryCd=Math.max(0,p.parryCd-d);p.parryWindow=Math.max(0,p.parryWindow-d);p.fail=Math.max(0,p.fail-d);p.dodge=Math.max(0,p.dodge-d);p.inv=Math.max(0,p.inv-d);p.stun=Math.max(0,p.stun-d);p.crit=Math.max(0,p.crit-d);
+ if(p.dodge>0){p.vx=p.facing*190;p.inv=Math.max(p.inv,.08)}
+ if(p.stun<=0&&p.attack>0&&p.attack<.14&&p.attackCd>.25){let target=run.enemies.find(e=>Math.abs((e.x+8)-(p.x+7))<34&&Math.abs(e.y-p.y)<22);if(target)hitEnemy(target,p.crit>0?30:13+meta.up.power*2)}
+ if(p.hp<=0)gameOver()}
+function jump(){let p=run.p;if(!p.onGround)return;p.vy=-105;p.onGround=false;p.air=true;beep(250,.05)}
+function attack(){if(screen!=='game'||!run||run.p.attackCd>0||run.p.stun>0)return;let p=run.p;p.attack=.18;p.attackCd=.34;p.crit=p.crit>0?p.crit:0;beep(180,.06,'sawtooth');}
+function parry(){if(screen!=='game'||!run||run.p.parryCd>0||run.p.stun>0)return;let p=run.p;p.parry=.22;p.parryWindow=.15;p.parryCd=.55;p.fail=.22;beep(680,.05,'triangle')}
+function dodge(){if(screen!=='game'||!run||run.p.dodge>0)return;let p=run.p;p.dodge=.23;p.inv=.27;p.vy=p.onGround?-72:p.vy-25;p.onGround=false;beep(330,.05)}
+function hitEnemy(e,dmg){if(e.stun>0)dmg*=2.1;e.hp-=dmg;e.flash=.1;shake=2;hitStop=3;burst(e.x+8,e.y+10,PAL.gold,6);floatDmg(Math.round(dmg),e.x+8,e.y-2);beep(100,.06,'square');if(e.hp<=0){run.enemies=run.enemies.filter(x=>x!==e);run.kills++;let coins=1+Math.floor(run.floor/3)+meta.up.coin;run.coins+=coins;burst(e.x,e.y,PAL.gold,12);floatDmg('+'+coins+' ◈',e.x,e.y-10,PAL.gold);if(run.boss){run.coins+=10;notify('CHEFE DERROTADO! +10 ◈')}if(run.enemies.length===0)roomClear()}}
+function damagePlayer(n){let p=run.p;if(p.inv>0||p.dodge>0)return;p.hp-=n;p.inv=.65;shake=4;hitStop=3;burst(p.x+8,p.y+8,PAL.red,10);floatDmg('-'+n,p.x+8,p.y-5,PAL.red);beep(85,.13,'sawtooth');if(p.hp<=0)gameOver();updateHud()}
+function updateEnemies(d){for(let e of [...run.enemies]){if(e.stun>0){e.stun-=d;continue}e.cool-=d;if(e.wind>0){e.wind-=d;if(e.wind<=0){let p=run.p,dist=Math.abs((p.x+7)-(e.x+8));if(dist<e.range+12&&Math.abs(p.y-e.y)<28){if(p.parryWindow>0&&!e.nonParry){e.stun=1.0;p.crit=1.4;p.hp=Math.min(p.max,p.hp+2);slow=.22;shake=2;burst(p.x+7,p.y+8,PAL.white,15);notify('PARRY PERFEITO — CONTRA-ATAQUE!');beep(900,.15,'triangle',.06);if(navigator.vibrate)navigator.vibrate(25)}else if(p.dodge<=0)damagePlayer(e.atk)}e.cool=rand(.7,1.25);e.nonParry=false}continue}
+ let p=run.p,dist=(p.x+7)-(e.x+8);e.facing=Math.sign(dist)||-1;if(Math.abs(dist)>e.range){e.x+=Math.sign(dist)*e.speed*d*(e.kind==='phase'?1.35:1)}else if(e.cool<=0){e.wind=e.windMax;e.nonParry=e.kind==='heavy'||(e.kind==='boss'&&e.phase===2&&Math.random()<.5);if(e.kind==='boss'&&e.hp<e.max*.5)e.phase=2;beep(e.nonParry?130:440,.07,e.nonParry?'sawtooth':'triangle');}
+ if(e.kind==='leap'&&e.wind>0)e.x+=e.facing*12*d;
+ e.x=clamp(e.x,80,300);e.flash=Math.max(0,e.flash-d)}}
+function roomClear(){run.gate=true;run.between=true;notify('SALA LIMPA — siga até a saída');beep(520,.16,'triangle');}
+function nextFloor(){run.floor++;meta.best=Math.max(meta.best,run.floor);save();run.p.hp=Math.min(run.p.max,run.p.hp+12);run.p.x=38;run.p.y=126;spawnRoom();updateHud();notify('ANDAR '+run.floor)}
+function updateHud(){if(!run)return;$('hpText').textContent=Math.max(0,Math.ceil(run.p.hp))+'/'+run.p.max;$('hpBar').style.width=clamp(run.p.hp/run.p.max*100,0,100)+'%';$('floorText').textContent=run.floor;$('coinText').textContent=meta.bank+run.coins;$('weaponText').textContent=equipped().find(x=>x[3]==='weapon')?.[0]||'Luva básica'}
+function updateGame(d){if(!run)return;updatePlayer(d);if(screen!=='game')return;updateEnemies(d);if(run.gate&&run.p.x>282){openSanctuary()}if(toastTime>0){toastTime-=d;if(toastTime<=0)$('toast').textContent=''}updateHud()}
+function gameOver(){if(screen!=='game')return;meta.bank+=run.coins;meta.shards+=Math.max(1,Math.floor(run.floor/3));meta.best=Math.max(meta.best,run.floor);save();screen='over';hud.style.display='none';touch.style.display='none';showGameOver()}
+
+/* ========================= GACHA / META-PROGRESSION ========================= */
+function rollRarity(){let pity=meta.pity>=29?4:meta.pity>=9?Math.max(2,weighted()):weighted();if(meta.pity>=29)return 4;if(meta.pity>=9&&Math.random()<.12)return 3;return pity}
+function weighted(){let n=Math.random()*100,s=0;for(let i=0;i<RARITIES.length;i++){s+=RARITIES[i][1];if(n<s)return i}return 0}
+function pull(){if(meta.bank<5){notify('Precisa de 5 ◈');return}meta.bank-=5;let r=rollRarity();meta.pulls++;meta.pity=r>=3?0:meta.pity+1;let pool=RELICS.filter(x=>!meta.owned.includes(x[0]));let item=pick(pool.length?pool:RELICS);meta.owned.push(item[0]);save();beep([260,360,480,620,850][r],.25,'triangle',.06);showGachaResult(item,r)}
+function gamble(){if(meta.bank<5){notify('Precisa de 5 ◈ para apostar');return}meta.bank-=5;let r=weighted();let win=Math.random()<.42;if(win){r=Math.min(4,r+1);let item=pick(RELICS);meta.owned.push(item[0]);notify('APOSTA VENCIDA! '+RARITIES[r][0]);showGachaResult(item,r)}else{notify('A aposta falhou. As 5 ◈ foram perdidas.');save();renderGacha()}}
+function showGachaResult(item,r){overlay.innerHTML=`<div class="panel"><h2 style="color:${RARITIES[r][2]}">${RARITIES[r][0].toUpperCase()}</h2><div style="font-size:42px;margin:12px">✧</div><h1 style="font-size:26px">${item[0]}</h1><p style="color:${ELEMENTS[item[1]]}">${item[1]} · ${item[3]==='weapon'?'ARMA ESPECIAL':'RELÍQUIA'}</p><p>${item[2]}</p><button class="primary" id="resultOk">Continuar</button></div>`;$('resultOk').onclick=()=>screen==='sanctuary'?renderSanctuary():renderGacha()}
+function renderGacha(){screen='gacha';hud.style.display='none';touch.style.display='none';overlay.style.display='grid';overlay.innerHTML=`<div class="panel"><h2>SANTUÁRIO DE ECOS</h2><p>Moedas: <b style="color:var(--gold)">${meta.bank} ◈</b> · Pity: ${meta.pity}/30 (lendário ou melhor garantido)</p><p>Probabilidades base: Comum 58% · Raro 25% · Épico 11% · Lendário 5% · Mítico 1%</p><div class="row"><button class="primary" id="pull">Invocar · 5 ◈</button><button class="danger" id="gamble">Apostar · 5 ◈</button></div><p class="muted">Aposta: 42% de chance de receber um item com raridade elevada; caso falhe, perde a moeda.</p><div class="row"><button id="inv">Inventário / sinergias</button><button id="back">Voltar</button></div></div>`;
+ $('pull').onclick=pull;$('gamble').onclick=gamble;$('inv').onclick=renderInventory;$('back').onclick=()=>screen==='sanctuary'?renderSanctuary():menu()}
+function renderInventory(){screen='inventory';let owned=meta.owned.map(id=>RELICS.find(x=>x[0]===id)).filter(Boolean);let sy=synergyNames();overlay.innerHTML=`<div class="panel"><h2>ARSENAL & SINERGIAS</h2><p>Equipados: ${meta.equipped.length}/3 · ${activeElements().map(e=>`<b style="color:${ELEMENTS[e]}">${e}</b>`).join(' / ')||'nenhum elemento'}</p><div class="grid">${owned.map(x=>`<div class="item"><b style="color:${ELEMENTS[x[1]]}">${x[0]}</b>${x[1]} · ${x[3]}<p>${x[2]}</p><button data-e="${x[0]}">${meta.equipped.includes(x[0])?'Desequipar':'Equipar'}</button></div>`).join('')||'<p>Nenhum item ainda. Visite o santuário.</p>'}</div><h2>Sinergias ativas</h2><p>${sy.join(' · ')||'Combine elementos diferentes para ativar sinergias.'}</p><p class="muted">Combinações possíveis: ${SYNERGIES.map(x=>x[2]).join(' · ')}</p><button id="invBack">Voltar</button></div>`;
+ overlay.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{let id=b.dataset.e;if(meta.equipped.includes(id))meta.equipped=meta.equipped.filter(x=>x!==id);else if(meta.equipped.length<3)meta.equipped.push(id);else notify('Limite de 3 itens equipados');save();renderInventory()});$('invBack').onclick=()=>screen==='sanctuary'?renderSanctuary():menu()}
+function renderMeta(){screen='meta';overlay.innerHTML=`<div class="panel"><h2>ÁRVORE DE PERMANÊNCIA</h2><p>Fragmentos: <b style="color:var(--gold)">${meta.shards}</b> · Melhor andar: ${meta.best}</p><div class="grid">${[['hp','Vitalidade','+10 HP máximo por nível',3],['power','Força','+2 dano por nível',3],['coin','Sorte','+1 moeda por inimigo',3]].map(([k,n,d,max])=>`<div class="item"><b>${n} — ${meta.up[k]}/${max}</b>${d}<button data-up="${k}" ${meta.up[k]>=max||meta.shards<1?'disabled':''}>Melhorar · 1 fragmento</button></div>`).join('')}</div><button id="metaBack">Voltar</button></div>`;
+ overlay.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{let k=b.dataset.up;if(meta.shards>0&&meta.up[k]<3){meta.shards--;meta.up[k]++;save();renderMeta()}});$('metaBack').onclick=menu}
+function openSanctuary(){screen='sanctuary';hud.style.display='none';touch.style.display='none';renderSanctuary()}
+function renderSanctuary(){screen='sanctuary';overlay.style.display='grid';overlay.innerHTML=`<div class="panel"><h2>DESCANSO ENTRE ANDARES</h2><p>Andar ${run.floor} concluído. Moedas da run: ${run.coins} ◈</p><div class="row"><button class="primary" id="sanGacha">Santuário gacha</button><button id="sanInv">Equipamento</button></div><div class="row"><button class="good" id="heal">Descansar (+25 HP)</button><button class="primary" id="continue">Próximo andar →</button></div><p class="muted">Ao morrer, as moedas desta run são guardadas e você recebe fragmentos permanentes.</p></div>`;$('sanGacha').onclick=renderGacha;$('sanInv').onclick=renderInventory;$('heal').onclick=()=>{run.p.hp=Math.min(run.p.max,run.p.hp+25);notify('Vida restaurada');renderSanctuary()};$('continue').onclick=()=>{meta.bank+=run.coins;run.coins=0;save();overlay.style.display='none';hud.style.display='block';touch.style.display='block';nextFloor();screen='game'}}
+function menu(){screen='menu';run=null;hud.style.display='none';touch.style.display='none';overlay.style.display='grid';overlay.innerHTML=`<div class="panel"><h1>RIFTBOUND</h1><p>Um roguelike de combate preciso, ecos elementais e salas que não perdoam distração.</p><div style="font-size:34px;color:#ffd36a;margin:12px">⚔ ✧ ◈</div><p>Moedas: ${meta.bank} ◈ · Fragmentos: ${meta.shards} · Melhor andar: ${meta.best}</p><div class="row"><button class="primary" id="start">INICIAR RUN</button><button id="gachaMenu">SANTUÁRIO</button></div><div class="row"><button id="inventoryMenu">INVENTÁRIO</button><button id="metaMenu">MELHORIAS</button><button id="sound">${muted?'Ativar som':'Silenciar'}</button></div><p id="mobileNote">Paisagem recomendada · WASD/setas para mover · Espaço para pular · J atacar · K parry · L esquivar</p><p class="muted">Parry branco: contra-ataca. Aviso vermelho: esquive. Chefes surgem a cada 5 andares.</p></div>`;
+ $('start').onclick=newRun;$('gachaMenu').onclick=renderGacha;$('inventoryMenu').onclick=renderInventory;$('metaMenu').onclick=renderMeta;$('sound').onclick=()=>{muted=!muted;menu()}}
+function showGameOver(){overlay.style.display='grid';overlay.innerHTML=`<div class="panel"><h1>FIM DA RUN</h1><h2>Você chegou ao andar ${run.floor}</h2><p>Inimigos derrotados: ${run.kills} · Moedas guardadas: ${run.coins} ◈</p><p>Fragmentos recebidos: ${Math.max(1,Math.floor(run.floor/3))}</p><div class="row"><button class="primary" id="again">Tentar novamente</button><button id="overGacha">Santuário</button><button id="overMenu">Menu</button></div></div>`;$('again').onclick=newRun;$('overGacha').onclick=renderGacha;$('overMenu').onclick=menu}
+function pause(){if(screen!=='game')return;screen='pause';overlay.style.display='grid';overlay.innerHTML=`<div class="panel"><h2>PAUSADO</h2><button class="primary" id="resume">Continuar</button><button id="quit">Abandonar run</button></div>`;$('resume').onclick=()=>{screen='game';overlay.style.display='none'};$('quit').onclick=()=>{meta.bank+=run.coins;save();menu()}}
+/* ========================= INPUT / MOBILE CONTROLS ========================= */
+window.addEventListener('keydown',e=>{keys[e.key]=true;let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='j'||k==='z')attack();if(k==='k'||k==='x')parry();if(k==='l'||k==='c')dodge();if(k==='escape')pause()});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+function bindHold(id,fn){$(id).addEventListener('pointerdown',e=>{e.preventDefault();$(id).setPointerCapture(e.pointerId);fn()})}
+bindHold('attackBtn',attack);bindHold('parryBtn',parry);bindHold('dodgeBtn',dodge);
+$('pauseBtn').onclick=pause;
+let stick=$('stick'),nub=$('nub'),stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveJoy(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveJoy(e)});
+function moveJoy(e){let r=stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),m=Math.hypot(x,y),lim=r.width*.34;if(m>lim){x=x/m*lim;y=y/m*lim}joy.x=x/lim;joy.y=y/lim;nub.style.left=`${50+joy.x*34}%`;nub.style.top=`${50+joy.y*34}%`}
+function resetJoy(){stickId=null;joy.x=joy.y=0;nub.style.left='50%';nub.style.top='50%'}
+stick.addEventListener('pointerup',resetJoy);stick.addEventListener('pointercancel',resetJoy);
+$('shell').addEventListener('contextmenu',e=>e.preventDefault());
+/* ========================= LOOP ========================= */
+function tick(t){let raw=Math.min(.04,(t-last)/1000||0);last=t;dt=raw;frame++;if(hitStop>0){hitStop--;raw=0}if(slow>0){slow-=raw;raw*=.45}if(screen==='game'&&raw>0)updateGame(raw);for(let p of particles){p.x+=p.vx*raw;p.y+=p.vy*raw;p.vy+=100*raw;p.life-=raw}particles=particles.filter(p=>p.life>0);for(let f of floats){f.y+=f.vy*raw;f.life-=raw}floats=floats.filter(f=>f.life>0);shake=Math.max(0,shake-raw*12);draw();requestAnimationFrame(tick)}
+menu();requestAnimationFrame(tick);
+/* ========================= PWA NOTE =========================
+   A manifest can be created as a Blob in this one-file build.
+   Service workers cannot be registered from blob:/data: URLs; browsers require
+   a same-origin sw.js. See the setup notes after the source for the tiny SW file.
+*/
+const manifest={name:'Riftbound Pixel Roguelike',short_name:'Riftbound',start_url:'.',display:'fullscreen',orientation:'landscape',background_color:'#101525',theme_color:'#101525',icons:[{src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#101525"/><path d="M12 46 32 9l20 37-20-9z" fill="#ffd36a"/><path d="M26 42h12v13H26z" fill="#ed5b70"/></svg>'),sizes:'any',type:'image/svg+xml',purpose:'any maskable'}]};
+let murl=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));let ml=document.createElement('link');ml.rel='manifest';ml.href=murl;document.head.appendChild(ml);
+let deferredInstall=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;let b=document.createElement('button');b.textContent='Instalar app';b.style.cssText='position:absolute;top:2%;right:2%;z-index:8';b.onclick=async()=>{deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;b.remove()};$('shell').appendChild(b)});
+})();
+</script>
+</body>
+</html>
